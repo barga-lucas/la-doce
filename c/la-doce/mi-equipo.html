@@ -1,0 +1,62 @@
+<!doctype html>
+<html data-raiz="../../" lang="es-AR">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f8fc">
+<title>Registrá tu equipo — Complejo La Doce</title>
+
+
+<link rel="stylesheet" href="../../fuentes/fuentes.css">
+<link rel="stylesheet" href="../../jugador.css">
+
+
+</head>
+<body class="j club-experiencia club-azul club-flujo">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<header class="top gut"><div class="inner"><a class="cl-marca" href="../../index.html"><span class="cl-monograma" aria-hidden="true">LD</span><span>Complejo La Doce</span></a>
+    <nav class="cl-nav" aria-label="Navegación del complejo"><a href="../../index.html#el-club">El complejo</a><a href="../../index.html#comunidad">Comunidad</a><a href="../../index.html#donde">Cómo llegar</a><a class="cl-boton" href="../../index.html#turnos">Reservar cancha</a></nav></div></header>
+<main class="gut" id="contenido"><div class="inner"><div class="hero"><h1>Registrá tu equipo</h1><p>Tu página con estadísticas, insignias, trofeos y todos los partidos que jueguen en Complejo La Doce.</p></div>
+    
+    <form method="post" action="mi-equipo.html" class="card">
+      <div class="campo"><label for="nombre">Nombre del equipo</label><input id="nombre" name="nombre" required minlength="2" maxlength="40" value="" placeholder="Los Leones"></div>
+      <div class="campo"><label for="capitan">Capitán o delegado</label><input id="capitan" name="capitan" required minlength="2" maxlength="60" autocomplete="name" value=""></div>
+      <div class="campo"><label for="telefono">WhatsApp del capitán</label><input id="telefono" name="telefono" required inputmode="tel" autocomplete="tel" placeholder="341 555 1234" value=""></div>
+      <div class="campo"><label for="formato">Juegan</label><select id="formato" name="formato"><option value="futbol5" >Fútbol 5</option><option value="futbol6" >Fútbol 6</option><option value="futbol7" >Fútbol 7</option><option value="futbol8" >Fútbol 8</option><option value="futbol11" >Fútbol 11</option></select></div>
+      <p class="fine">Si ya jugaron un partido con "Buscar rival" usando el mismo nombre y WhatsApp, se suma todo lo que ya tienen. No hay contraseña: al terminar te damos el link de tu equipo para guardar.</p>
+      <div class="acciones"><button class="btn primario" type="submit">Registrar mi equipo</button><a class="btn sec" href="../../index.html">Volver</a></div>
+    </form></div></main>
+<footer class="pie gut"><div class="inner pie-fila">
+    <span>Reservas online con Canchero</span>
+    <nav aria-label="Pie"><a href="https://barga-lucas.github.io/canchero-web/">Para complejos</a><a href="../../terminos.html">Términos</a><a href="../../privacidad.html">Privacidad</a><a href="https://barga-lucas.github.io/canchero-web/#contacto">Ingresar</a></nav>
+  </div></footer>
+
+<style>
+.ld-demo{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#f5c518;color:#111;font:600 13px/1.35 Manrope,system-ui,sans-serif;text-align:center;padding:8px 12px;box-shadow:0 -2px 10px rgba(0,0,0,.35)}
+.ld-demo a{color:#111;text-decoration:underline}
+body{padding-bottom:42px}
+</style>
+<div class="ld-demo" role="note">Complejo de demostración · datos de ejemplo, sin pagos reales · <a href="https://barga-lucas.github.io/canchero-web/">Hecho con Canchero</a></div>
+<script>
+(function(){
+  document.querySelectorAll('form').forEach(function(f){
+    if(f.classList.contains('cl-fecha-form')){
+      f.addEventListener('submit',function(e){
+        e.preventDefault();
+        var d=(f.querySelector('input[type=date],input[name=fecha]')||{}).value;
+        if(!d)return;
+        var base=document.documentElement.getAttribute('data-raiz')||'';
+        location.href = d==='2026-12-06' ? base+'index.html#turnos' : base+'dia/'+d+'.html#turnos';
+      });
+      return;
+    }
+    f.addEventListener('submit',function(e){
+      e.preventDefault();
+      alert('Vista de demostración: en la versión real esto se guarda y le llega al complejo.');
+    });
+  });
+})();
+</script>
+</body>
+</html>

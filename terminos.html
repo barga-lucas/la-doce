@@ -1,0 +1,80 @@
+<!doctype html>
+<html data-raiz="" lang="es-AR">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d28">
+<title>Términos de uso — Canchero</title>
+
+
+<link rel="stylesheet" href="fuentes/fuentes.css">
+<link rel="stylesheet" href="jugador.css">
+<link rel="stylesheet" href="dia.css" id="hoja-dia" media="not all">
+<script src="tema.js"></script>
+
+</head>
+<body class="j">
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<header class="top gut"><div class="inner"><a class="logo" href="https://barga-lucas.github.io/canchero-web/">Canchero</a>
+    <nav class="sitio-nav" aria-label="Sitio">
+      <button type="button" class="btn-chico sec tema-btn" data-tema-btn aria-pressed="false" aria-label="Cambiar a modo día" title="Modo día">
+    <svg class="ico ico-sol" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>
+    <svg class="ico ico-luna" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 019.5 4 8.5 8.5 0 1020 14.5z"/></svg>
+  </button>
+      <a class="btn-chico sec" href="https://barga-lucas.github.io/canchero-web/">Para complejos</a>
+      <a class="btn-chico" href="https://barga-lucas.github.io/canchero-web/#contacto">Ingresar</a>
+    </nav></div></header>
+<main class="gut" id="contenido"><div class="inner"><div class="sitio legal">
+  <h1>Términos de uso</h1>
+  <p>Canchero es un sistema que usan los complejos deportivos para publicar sus turnos y tomar reservas. Cada complejo es responsable de sus canchas, precios, horarios y políticas.</p>
+  <h2>Reservas y señas</h2>
+  <ul>
+    <li>La reserva queda confirmada cuando se acredita la seña. Si no se paga dentro del tiempo que muestra la pantalla, el turno se libera.</li>
+    <li>La seña se paga con Mercado Pago a la cuenta del complejo. Canchero no recibe ni guarda ese dinero ni los datos de tu tarjeta.</li>
+    <li>El resto del precio se paga en el complejo.</li>
+  </ul>
+  <h2>Cancelaciones</h2>
+  <ul>
+    <li>Cada complejo fija cuántas horas antes se puede cancelar recuperando la seña. Ese plazo figura al reservar y en tu comprobante.</li>
+    <li>Si cancelás después de ese plazo, la seña queda para el complejo. Si el complejo tiene activada la reventa, podés liberar el turno: si otra persona lo reserva antes de que empiece, se te devuelve la seña en el porcentaje que indica el complejo.</li>
+    <li>Las devoluciones las hace el complejo.</li>
+  </ul>
+  <h2>Uso correcto</h2>
+  <p>No se permite reservar con datos falsos ni usar el sistema para bloquear turnos sin intención de jugar. El complejo puede cancelar reservas que no cumplan sus reglas.</p>
+  <h2>Contacto</h2>
+  <p>Por una reserva, escribile al complejo (su WhatsApp figura en su página y en tu comprobante).</p>
+</div></div></main>
+<footer class="pie gut"><div class="inner pie-fila">
+    <span>Reservas online con Canchero</span>
+    <nav aria-label="Pie"><a href="https://barga-lucas.github.io/canchero-web/">Para complejos</a><a href="terminos.html">Términos</a><a href="privacidad.html">Privacidad</a><a href="https://barga-lucas.github.io/canchero-web/#contacto">Ingresar</a></nav>
+  </div></footer>
+
+<style>
+.ld-demo{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:#f5c518;color:#111;font:600 13px/1.35 Manrope,system-ui,sans-serif;text-align:center;padding:8px 12px;box-shadow:0 -2px 10px rgba(0,0,0,.35)}
+.ld-demo a{color:#111;text-decoration:underline}
+body{padding-bottom:42px}
+</style>
+<div class="ld-demo" role="note">Complejo de demostración · datos de ejemplo, sin pagos reales · <a href="https://barga-lucas.github.io/canchero-web/">Hecho con Canchero</a></div>
+<script>
+(function(){
+  document.querySelectorAll('form').forEach(function(f){
+    if(f.classList.contains('cl-fecha-form')){
+      f.addEventListener('submit',function(e){
+        e.preventDefault();
+        var d=(f.querySelector('input[type=date],input[name=fecha]')||{}).value;
+        if(!d)return;
+        var base=document.documentElement.getAttribute('data-raiz')||'';
+        location.href = d==='2026-12-06' ? base+'index.html#turnos' : base+'dia/'+d+'.html#turnos';
+      });
+      return;
+    }
+    f.addEventListener('submit',function(e){
+      e.preventDefault();
+      alert('Vista de demostración: en la versión real esto se guarda y le llega al complejo.');
+    });
+  });
+})();
+</script>
+</body>
+</html>
