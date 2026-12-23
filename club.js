@@ -96,7 +96,7 @@ async function montar() {
   if (navigator.connection?.saveData) return;
   try {
     const { crear } = await import("./cancha.js"), cv = $("#escena"); if (Mu !== "futbol") await new Promise((si) => { const t = setInterval(() => Mu === "futbol" && (clearInterval(t), si()), 200); }); await document.fonts.load("700 40px Sora");
-    M = crear(cv, { quieto, pasto: T.pasto, equipos: T.equipos, cielo: T.cielo, techadas: T.techadas || [] }); M.canchas(C.canchas.length); poner(C.cartel); escena(); recorrer(); H.classList.add("viva"); requestAnimationFrame(seguir); window.__mundo = M;
+    M = crear(cv, { horizonte: true, quieto, pasto: T.pasto, equipos: T.equipos, cielo: T.cielo, techadas: T.techadas || [] }); M.canchas(C.canchas.length); poner(C.cartel); escena(); recorrer(); H.classList.add("viva"); requestAnimationFrame(seguir); window.__mundo = M;
     const mide = new ResizeObserver(() => M?.medir()); mide.observe(cv); $("#pausa").hidden = quieto;
     cv.addEventListener("webglcontextlost", () => { M?.andar(false); M = null; mide.disconnect(); H.classList.remove("viva"); marcas.classList.remove("ver"); $("#pausa").hidden = true; });
   } catch { /* sin 3D la página funciona igual */ }
