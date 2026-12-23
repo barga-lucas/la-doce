@@ -152,16 +152,34 @@ function pintar() {
         el("label", { for: "r-nom" }, "Nombre"), nom, el("label", { for: "r-tel" }, "WhatsApp"), tel, er,
         el("div", { class: "formas", role: "group", "aria-label": "Cómo pagás" }, Object.entries(formas).map(([k, x]) => el("button", { type: "button", "data-forma": k, onclick: () => { E.pago = k; cobro(); } }, x.n))), cta, bot, el("p", { class: "fina", "data-plazo": "" }, plazo(E.f, E.h)), el("p", { class: "fina" }, "Demostración: no se cobra nada.")));
     cobro();
-  } else {
+  } else if (E.paso === "bar") pintarBar();
+  else {
     const t = E.turno, x = C.canchas[t.c], mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.maps), paso = !vigente(t), todo = t.pago === "todo";
     const msg = `Jugamos ${cuando(t.f)} a las ${hhmm(t.h)} en ${C.nombre}, ${x.n.toLowerCase()}${t.rival ? `, contra ${t.rival}` : ""}. Somos ${x.j}: ${pesos(Math.ceil(t.p / x.j / 100) * 100)} cada uno${todo ? (t.mitad ? " (nuestra mitad ya está pagada)" : " (ya está todo pagado)") : ""}. ${C.direccion}: ${mapa}`;
     const otro = el("button", { type: "button", onclick: () => ir("hora", ".dia[aria-pressed=true]") }, "Reservar otro");
     panel.replaceChildren(...[...tit(t.conf ? { G: "Ganaron.", E: "Empataron.", P: "Perdieron." }[t.res] : t.res ? "Resultado cargado." : paso ? "¿Cómo salió?" : "Turno confirmado.", `${may(cuando(t.f).replace(/^el /, ""))} a las ${hhmm(t.h)}, ${x.n.toLowerCase()}${t.rival ? `, contra ${t.rival}` : ""}.`),
       t.rival && resultado(t, paso),
       !t.conf && !t.res && !paso && [el("p", { class: "cada" }, el("b", {}, pesos(Math.ceil(t.p / x.j / 100) * 100)), ` cada uno, si son ${x.j}`), el("p", { class: "fina" }, (todo ? (t.mitad ? "Tu mitad está pagada. " : "Turno pagado completo. ") : "") + plazo(t.f, t.h, todo)),
-        el("a", { class: "bt ancho" + (t.rival && t.ok ? " liso" : ""), href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener" }, "Avisar al equipo por WhatsApp")],
+        el("a", { class: "bt ancho" + (t.rival && t.ok ? " liso" : ""), href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener" }, "Avisar al equipo por WhatsApp"), C.bar && barra(t)],
       el("div", { class: "fila chica" }, ...(t.conf || t.res || paso ? [otro] : [el("button", { type: "button", onclick: () => ics(t) }, "Agendarlo"), el("button", { type: "button", onclick: () => { G.turnos = G.turnos.filter((q) => q !== t && !(q.f === t.f && q.h === t.h && q.c === t.c)); guardar(); E.turno = null; ir("hora"); chapa(); avisar(limite(t.f, t.h) ? `Turno cancelado. ${todo ? "Se devuelve todo" : "La seña se devuelve"}.` : `Turno cancelado. La seña queda para el complejo${todo ? " y se devuelve el resto" : ""}.`); } }, "Cancelar turno"), otro]))].flat().filter(Boolean));
   }
+}
+// ---------- el bar: aparece con el turno confirmado y se arma tocando ----------
+const dib = (d) => { const i = el("i", { class: "dib", "aria-hidden": "true" }); i.innerHTML = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`; return i; };
+const cuesta = (b) => Object.entries(b || {}).reduce((s, [k, n]) => s + C.bar[k].p * n, 0), lleva = (b) => Object.entries(b).map(([k, n]) => `${n} × ${C.bar[k].n}`).join(", ");
+const apoyadas = (b) => { const l = Object.entries(b).flatMap(([k, n]) => Array(n).fill(C.bar[k].d)); return [...l.slice(0, 7).map(dib), l.length > 7 && el("b", {}, `+${l.length - 7}`)]; };
+function barra(t) {
+  const abrir = () => { E.bar = { ...t.bar }; ir("bar"); };
+  return t.bar ? el("div", { class: "convite pedido" }, el("span", { class: "bandeja", "aria-hidden": "true" }, apoyadas(t.bar)), el("p", {}, el("b", {}, "Los espera en la barra."), `${lleva(t.bar)}. Son ${pesos(cuesta(t.bar))}, se pagan ahí.`), el("button", { class: "enl", type: "button", onclick: abrir }, "Cambiar"))
+    : el("button", { class: "convite", type: "button", onclick: abrir }, el("span", { class: "bandeja", "aria-hidden": "true" }, [2, 3, 1].map((k) => dib(C.bar[k].d))), el("span", {}, el("b", {}, "¿Algo para después del partido?"), "Elegilo ahora y los espera en la barra."));
+}
+function pintarBar() {
+  const t = E.turno, b = E.bar, bandeja = el("div", { class: "bandeja", "aria-hidden": "true" }), total = el("p", { class: "sr", role: "status" }), listo = el("button", { class: "bt ancho", type: "button", onclick: () => { t.bar = Object.keys(b).length ? { ...b } : undefined; guardar(); ir("listo"); } });
+  const cosas = C.bar.map((x, k) => { const n = el("b", { class: "n", "aria-hidden": "true" }), menos = el("button", { class: "menos", type: "button", "aria-label": `Sacar ${x.n}`, onclick: () => { b[k] > 1 ? b[k]-- : delete b[k]; poner(); if (!b[k]) caja.firstChild.focus({ preventScroll: true }); } }, "−");
+    const caja = el("div", { class: "cosa" }, el("button", { class: "sumar", type: "button", onclick: () => { b[k] = Math.min(20, (b[k] || 0) + 1); poner(true); } }, dib(x.d), el("span", {}, x.n), el("small", {}, pesos(x.p))), n, menos);
+    return { caja, poner() { const q = b[k] || 0; caja.classList.toggle("hay", q > 0); n.textContent = q || ""; menos.hidden = !q; caja.firstChild.setAttribute("aria-label", `Sumar ${x.n}, ${pesos(x.p)}${q ? `. Llevan ${q}` : ""}`); } }; });
+  const poner = (cae) => { cosas.forEach((x) => x.poner()); const hay = Object.keys(b).length; bandeja.replaceChildren(...(hay ? apoyadas(b).filter(Boolean) : [el("span", {}, "Tocá lo que quieran y lo dejamos en la bandeja.")])); if (cae) bandeja.lastChild.classList.add("cae"); listo.textContent = hay ? `Dejar listo, ${pesos(cuesta(b))}` : t.bar ? "Sacar el pedido" : "Elegí algo"; listo.disabled = !hay && !t.bar; total.textContent = hay ? `En la bandeja: ${lleva(b)}. Total ${pesos(cuesta(b))}.` : "La bandeja está vacía."; };
+  panel.replaceChildren(volver("listo"), ...tit("¿Qué les dejamos listo?", `Para las ${hhmm(t.h + 60)}, cuando terminan. Lo pagás en la barra.`), el("div", { class: "barra" }, cosas.map((x) => x.caja)), bandeja, total, listo); poner();
 }
 // El resultado: lo carga un equipo, lo confirma el otro y recién ahí mueve el ranking.
 function resultado(t, paso) {
@@ -182,7 +200,7 @@ function ics(t) {
   const d = new Date(t.f + "T00:00:00-03:00").getTime() + t.h * 6e4, z = (x) => new Date(x).toISOString().replace(/[-:]|\.\d+/g, ""), limpio = (x) => x.replace(/([,;\\])/g, "\\$1");
   const a = el("a", { href: URL.createObjectURL(new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mi Canchero//ES", "BEGIN:VEVENT", `UID:${t.f}-${t.h}-${t.c}@${C.slug}`, "DTSTAMP:" + z(Date.now()), "DTSTART:" + z(d), "DTEND:" + z(d + 36e5), "SUMMARY:" + limpio(`Fútbol en ${C.nombre}, ${C.canchas[t.c].n}`), "LOCATION:" + limpio(`${C.direccion}, ${C.ciudad}`), "END:VEVENT", "END:VCALENDAR"].join("\r\n")], { type: "text/calendar" })), download: "turno.ics" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-const mitur = $("#mi-turno"); const suyo = () => G.turnos.find((t) => !t.conf); function chapa() { const t = suyo(); mitur.hidden = !t || E.paso === "listo"; if (t) mitur.textContent = !vigente(t) ? "¿Cómo salió?" : `Tu turno: ${cuando(t.f).replace(/^el (\S{3})\S* /, "$1 ")} ${hhmm(t.h)}`; }
+const mitur = $("#mi-turno"); const suyo = () => G.turnos.find((t) => !t.conf); function chapa() { const t = suyo(); mitur.hidden = !t || E.paso === "listo" || E.paso === "bar"; if (t) mitur.textContent = !vigente(t) ? "¿Cómo salió?" : `Tu turno: ${cuando(t.f).replace(/^el (\S{3})\S* /, "$1 ")} ${hhmm(t.h)}`; }
 mitur.addEventListener("click", () => { E.turno = suyo(); mundo("futbol"); ir("listo", false); scrollTo(0, 0); });
 let reloj = 0; const globo = $("#globo"); function avisar(t) { globo.textContent = t; globo.classList.add("ver"); clearTimeout(reloj); reloj = setTimeout(() => globo.classList.remove("ver"), 4200); }
 
