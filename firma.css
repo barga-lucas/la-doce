@@ -1,0 +1,17 @@
+/* Firma de Mi Canchero en las páginas de demostración: franja de arriba y cierre. Todo con prefijo mc- para no tocar el sitio. */
+@font-face{font-family:mc-sora;font-weight:400 800;font-display:swap;src:url(mc-sora.woff2) format("woff2")}
+@font-face{font-family:mc-manrope;font-weight:400 800;font-display:swap;src:url(mc-manrope.woff2) format("woff2")}
+.mc-barra,.mc-pie{box-sizing:border-box;width:100%;background:#050d0b;color:#d5e2da;font:500 15px/1.45 mc-manrope,system-ui,sans-serif;text-align:left}
+.mc-barra *,.mc-pie *{box-sizing:border-box;margin:0;font-family:inherit}
+.mc-barra{position:relative;z-index:30;display:flex;align-items:center;gap:6px 22px;min-height:52px;padding:0 max(20px,4vw)}
+.mc-barra span{flex:1 1 auto;min-width:0}
+:is(.mc-barra,.mc-pie) a{color:#f1f7f2;text-underline-offset:4px;text-decoration-thickness:1px}
+:is(.mc-barra,.mc-pie) .mc-marca{font:700 20px/1 mc-sora,system-ui,sans-serif;letter-spacing:-.045em;color:#f1f7f2;text-decoration:none;white-space:nowrap}
+.mc-barra .mc-marca,.mc-barra .mc-ir{flex:none;display:inline-flex;align-items:center;min-height:44px}.mc-marca i{font-style:normal;color:#c8f36b}
+.mc-barra .mc-ir{font-weight:700;color:#c8f36b}
+.mc-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px 48px;padding:clamp(40px,6vw,76px) max(20px,4vw);background:radial-gradient(90% 150% at 88% 100%,#12402e 0,#08170f 46%,#050d0b 100%)}
+.mc-pie p{font-size:17px;max-width:46ch}.mc-pie .mc-t{font:700 clamp(25px,3vw,42px)/1.12 mc-sora,system-ui,sans-serif;letter-spacing:-.04em;color:#f1f7f2;margin-bottom:10px;max-width:none}.mc-pie .mc-t .mc-marca{font-size:inherit;line-height:inherit}
+.mc-ac{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px}.mc-ac a{display:inline-flex;align-items:center;min-height:52px;font-weight:700;font-size:16px}.mc-pie .mc-bt{padding:0 24px;border-radius:12px;background:#c8f36b;color:#0a1710;text-decoration:none}.mc-pie .mc-bt:hover{background:#d7ff7c}
+:is(.mc-barra,.mc-pie) a:focus-visible{outline:3px solid #c8f36b;outline-offset:3px}
+@media(max-width:640px){.mc-barra{gap:0 14px;padding-block:4px 8px;flex-wrap:wrap}.mc-barra span{order:3;flex-basis:100%;font-size:13px;line-height:1.35}.mc-barra .mc-ir{margin-left:auto}.mc-pie{padding-bottom:104px}}
+@media print{.mc-barra,.mc-pie{display:none}}
