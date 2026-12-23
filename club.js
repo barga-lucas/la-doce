@@ -14,7 +14,9 @@ const proximo = (d) => { for (let i = 1; i < 15; i++) if (dow(mas(i)) === d && a
 
 // ---------- lo guardado en este navegador ----------
 let G = { turnos: [], equipo: null, avisos: [] }; try { G = { ...G, ...JSON.parse(localStorage.getItem(LL) || "{}") }; } catch {}
-const vigente = (t) => t.f > HOY.iso || (t.f === HOY.iso && t.h + 60 > HOY.min); G.turnos = G.turnos.filter(vigente); G.avisos = G.avisos.filter(vigente);
+const vigente = (t) => t.f > HOY.iso || (t.f === HOY.iso && t.h + 60 > HOY.min), sinCargar = (t) => t.rival && t.ok && !t.conf && t.f >= mas(-7);
+// Un partido contra otro equipo no se va hasta que esté su resultado.
+G.turnos = G.turnos.filter((t) => vigente(t) || sinCargar(t)); if (G.equipo) { G.equipo.hist ||= []; G.equipo.copa ??= true; } G.avisos = G.avisos.filter(vigente);
 const guardar = () => { try { localStorage.setItem(LL, JSON.stringify(G)); } catch {} };
 
 // ---------- turnos ----------
@@ -25,6 +27,19 @@ const libre = (f, h, c) => { if (mio(f, h, c)) return false; const d = dow(f), f
 const libres = (f, h) => C.canchas.map((_, i) => i).filter((i) => libre(f, h, i)), vale = (f, h) => f !== HOY.iso || h >= HOY.min + 30;
 const precio = (f, h, c) => C.canchas[c].p || C.precio.filter((r) => h >= r.desde && (!r.dias || r.dias.includes(dow(f)))).at(-1).p, sena = (p) => Math.round(p * C.sena / 100);
 const dias = Array.from({ length: 14 }, (_, i) => mas(i)), turnosDe = (f) => (abierto(f) ? HORAS.filter((h) => vale(f, h)).reduce((n, h) => n + libres(f, h).length, 0) : 0);
+// ---------- el ranking: las mismas cuentas que el sistema (Elo, racha contra rivales distintos) ----------
+const elo = (yo, el, punto, pj) => Math.max(100, Math.round(yo + (pj < 10 ? 32 : 16) * (punto - 1 / (1 + 10 ** ((el - yo) / 400)))));
+function liga() {
+  const L = C.equipos.map((e) => ({ ...e, pj: e.forma.length })), q = new Map(L.map((e) => [e.n, e])), yo = G.equipo && { n: G.equipo.n, cap: G.equipo.cap, forma: "", pts: 1000, pj: 0, yo: true, hist: [], racha: 0, mejor: 0, invicto: 0, mata: false };
+  if (yo) { let seg = new Set(), inv = 0;
+    for (const m of G.equipo.hist) { const o = q.get(m.rival); if (!o) continue; const v = m.r === "G" ? 1 : m.r === "E" ? .5 : 0, a = elo(yo.pts, o.pts, v, yo.pj), b = elo(o.pts, yo.pts, 1 - v, o.pj);
+      if (v === 1) { seg.add(o.n); if (o.pts - yo.pts >= 150) yo.mata = true; } else seg = new Set(); inv = v ? inv + 1 : 0; yo.hist.push({ ...m, d: a - yo.pts });
+      yo.pts = a; o.pts = b; yo.pj++; o.pj++; yo.forma += m.r; o.forma += { G: "P", E: "E", P: "G" }[m.r]; yo.racha = seg.size; yo.mejor = Math.max(yo.mejor, seg.size); yo.invicto = Math.max(yo.invicto, inv); }
+    if (yo.pj) L.push(yo); }
+  L.sort((a, b) => b.pts - a.pts || b.pj - a.pj); if (yo && !yo.pj) L.push(yo); return { L, yo, puesto: yo ? L.indexOf(yo) + 1 : 0 };
+}
+const luces = () => (G.cupon ? 3 : (liga().yo?.racha || 0) % 3);
+
 const E = { paso: "hora", f: dias.find((f) => turnosDe(f)) || dias[0], h: null, c: null, rival: "", turno: null, mira: null };
 
 const limite = (f, h) => { const t = new Date(f + "T00:00:00-03:00").getTime() + (h - C.cancela * 60) * 6e4; if (t <= Date.now()) return null; const d = new Date(t - 108e5).toISOString(), iso = d.slice(0, 10); return `${iso === HOY.iso ? "hoy" : iso === mas(1) ? "mañana" : `el ${DIAS[dow(iso)]} ${ddmm(iso)}`} a las ${d.slice(11, 16)}`; };
@@ -32,7 +47,7 @@ const plazo = (f, h, todo) => { const l = limite(f, h), fin = todo ? "la seña q
 
 // ---------- la escena ----------
 let M = null, quieto = calma.matches, pausa = false, k = 1, de = "todo", a = "todo", cartel = "";
-const TODAS = C.canchas.map((_, i) => i), VISTA = { reservar: "todo", torneos: "tabla", equipos: "bar", premios: "agenda", llegar: "final" }, SEC = $$("main > section");
+const TODAS = C.canchas.map((_, i) => i), VISTA = { reservar: "todo", torneos: "tabla", equipos: "bar", premios: "agenda", como: "agenda", llegar: "final" }, SEC = $$("main > section");
 // Un complejo puede tener varios mundos (fútbol, actividades, estética). Cada uno muestra sus secciones, con su color y su escena.
 let Mu = "futbol", secs = SEC;
 const Otro = { m: null, cola: [], poner(n, v) { this.m ? this.m.poner(n, v) : this.cola.push([n, v]); }, async montar() { if (this.pide || navigator.connection?.saveData) return; this.pide = true; try { const { mundo: hacer } = await import("./cancha.js"), cv = $("#escena2"); this.m = hacer(cv, { quieto }); this.cola.forEach(([n, v]) => this.m.poner(n, v)); new ResizeObserver(() => this.m?.medir()).observe(cv); cv.addEventListener("webglcontextlost", () => { this.m?.andar(false); this.m = null; H.classList.remove("viva2"); }); H.classList.add("viva2"); this.ver(); recorrer(); } catch { /* sin 3D funciona igual */ } }, ver() { this.m?.mostrar(Mu === "estetica" ? "calma" : "sala"); } };
@@ -50,7 +65,7 @@ addEventListener("hashchange", () => irA(location.hash.slice(1) || secs[0].id, "
 const poner = (t) => { if (M && t !== cartel) { cartel = t; M.escribir(t, T.tinta, T.luz); } };
 function escena() {
   if (!M) return; const h = E.mira ?? E.h;
-  if (H.dataset.acto === "premios" && gan) { poner(gan >= 3 ? `${C.premio} % menos` : `${gan} de 3`); M.vaciar([]); M.encender(gan >= 3 ? TODAS : TODAS.slice(0, gan)); return; }
+  const gan = luces(); if (H.dataset.acto === "premios" && gan) { poner(gan >= 3 ? `${C.premio} % menos` : `${gan} de 3`); M.vaciar([]); M.encender(gan >= 3 ? TODAS : TODAS.slice(0, gan)); return; }
   if (E.paso === "listo") { poner(E.turno.quien); M.vaciar([]); M.encender([E.turno.c]); }
   else if (h != null && enTurnos()) { const l = libres(E.f, h); poner(C.cartel); M.vaciar(TODAS); M.encender(E.paso === "datos" ? [E.c] : l); }
   else { poner(C.cartel); M.vaciar([]); M.encender(TODAS); }
@@ -91,7 +106,8 @@ calma.addEventListener("change", () => { quieto = calma.matches; M?.calma(quieto
 
 // ---------- reservar ----------
 const panel = $("#turno"), volver = (paso, foco) => el("button", { class: "volver", type: "button", onclick: () => ir(paso, foco) }, "Volver");
-function ir(paso, foco) { E.paso = paso; E.mira = null; if (paso === "hora") E.h = E.c = null; if (paso === "cancha") E.c = null; pintar(); escena(); chapa(); if (foco !== false) { const x = $(typeof foco === "string" ? foco : ".tit", panel); x?.focus({ preventScroll: true }); const r = panel.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight + 40) secs[0].scrollIntoView({ block: "start", behavior: "instant" }); } }
+const acepto = () => { const d = G.desafio; return !!(E.rival && d?.ok && d.n === E.rival && d.f === E.f && d.h === E.h); };
+function ir(paso, foco) { if (paso === "cancha" && E.rival && !E.ya && !acepto()) paso = "desafio"; E.paso = paso; E.mira = null; if (paso === "hora") { E.h = E.c = null; E.ya = false; } if (paso === "cancha") E.c = null; pintar(); escena(); chapa(); if (foco !== false) { const x = $(typeof foco === "string" ? foco : ".tit", panel); x?.focus({ preventScroll: true }); const r = panel.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight + 40) secs[0].scrollIntoView({ block: "start", behavior: "instant" }); } }
 const tit = (t, b) => [el("h2", { class: "tit", tabindex: "-1" }, t), b && el("p", { class: "sub" }, b)];
 const cual = () => `${may(cuando(E.f).replace(/^el /, ""))}, ${hhmm(E.h)}`;
 function pintar() {
@@ -116,39 +132,58 @@ function pintar() {
     panel.replaceChildren(...[volver("hora", ".dia[aria-pressed=true]"), ...tit(!manda ? `Contra ${E.rival}` : d.ok ? `${E.rival} aceptó.` : "Desafío enviado.", `${cual()}.`),
       el("p", { role: "status" }, !manda ? "Primero tienen que aceptar. No pagás nada hasta que respondan." : d.ok ? "Ya podés reservar la cancha." : `Esperando a ${E.rival}. La cancha todavía no está guardada.`),
       !manda ? el("button", { class: "bt ancho", type: "button", onclick: () => { G.desafio = { n: E.rival, f: E.f, h: E.h, ok: false }; guardar(); ir("desafio"); responder(); } }, "Enviar desafío") : d.ok && el("button", { class: "bt ancho", type: "button", onclick: reservar }, "Reservar la cancha"),
-      !(manda && d.ok) && el("div", { class: "ya" }, el("button", { class: "enl", type: "button", onclick: reservar }, "Reservar ya, sin esperar"), el("p", { class: "fina" }, plazo(E.f, E.h))),
+      !(manda && d.ok) && el("div", { class: "ya" }, el("button", { class: "enl", type: "button", onclick: () => { E.ya = true; reservar(); } }, "Reservar ya, sin esperar"), el("p", { class: "fina" }, plazo(E.f, E.h))),
       manda && el("p", { class: "fina" }, "En esta demostración, la respuesta es automática.")].filter(Boolean));
   } else if (E.paso === "lleno") {
     const ya = G.avisos.some((t) => t.f === E.f && t.h === E.h), otra = HORAS.filter((h) => vale(E.f, h) && libres(E.f, h).length).sort((a, b) => Math.abs(a - E.h) - Math.abs(b - E.h))[0];
     panel.replaceChildren(volver("hora", ".dia[aria-pressed=true]"), ...tit(cual(), ya ? "Listo, quedaste anotado. Si se libera, te escribimos." : "Están todas ocupadas."),
       el("div", { class: "fila" }, !ya && el("button", { class: "bt", type: "button", onclick: () => { G.avisos.push({ f: E.f, h: E.h }); guardar(); ir("lleno"); } }, "Avisame si se libera"), otra != null && el("button", { class: ya ? "bt" : "bt liso", type: "button", onclick: () => { E.h = otra; ir("cancha"); } }, `Ver ${hhmm(otra)}, hay lugar`)));
   } else if (E.paso === "datos") {
-    const lista = precio(E.f, E.h, E.c), p = G.cupon ? Math.round(lista * (100 - C.premio) / 100) : lista, er = el("p", { class: "error", role: "alert" });
+    const lista = precio(E.f, E.h, E.c), mitad = acepto(), cup = G.cupon && !mitad, p = cup ? Math.round(lista * (100 - C.premio) / 100) : lista, er = el("p", { class: "error", role: "alert" });
     const j = C.canchas[E.c].j, cuota = Math.ceil(p / j / 100) * 100, partes = Math.max(1, Math.ceil(sena(p) / cuota));
     const formas = { sena: { n: "Seña", ya: sena(p), a: `Ahora, seña del ${C.sena} %`, b: "El resto, en la cancha", r: p - sena(p) }, todo: { n: "Completo", ya: p, a: "Ahora, todo el turno", b: "En la cancha", r: 0 }, vaquita: { n: "Vaquita", ya: partes * cuota, a: partes > 1 ? `Ahora, ${partes} partes de ${j}` : "Ahora, tu parte", b: `Los otros ${j - partes}, cada uno con su link`, r: cuota } };
-    const cta = el("dl", { class: "cuenta" }), bot = el("button", { class: "bt ancho", type: "submit" }), cobro = () => { const x = formas[E.pago ||= "sena"], fila = (a, b) => el("div", {}, el("dt", {}, a), el("dd", {}, b)); $$("[data-forma]", panel).forEach((q) => q.setAttribute("aria-pressed", String(q.dataset.forma === E.pago))); cta.replaceChildren(...[G.cupon && fila(`Premio por racha, ${C.premio} %`, "−" + pesos(lista - p)), fila(x.a, pesos(x.ya)), fila(x.b, x.r ? pesos(x.r) : "Nada")].filter(Boolean)); bot.textContent = `Pagar ${pesos(x.ya)}`; const pz = $("[data-plazo]", panel); if (pz) pz.textContent = plazo(E.f, E.h, E.pago === "todo"); };
+    // Con el rival confirmado, cada equipo paga su mitad, como en el sistema.
+    if (mitad) { const m = Math.ceil(p / 2), s = Math.ceil(sena(p) / 2); delete formas.vaquita; formas.sena = { n: "Seña", ya: s, a: "Ahora, tu mitad de la seña", b: "Después, en la cancha", r: m - s }; formas.todo = { n: "Mi mitad", ya: m, a: "Ahora, tu mitad del turno", b: "En la cancha", r: 0 }; if (!formas[E.pago]) E.pago = "sena"; }
+    const cta = el("dl", { class: "cuenta" }), bot = el("button", { class: "bt ancho", type: "submit" }), cobro = () => { const x = formas[E.pago ||= "sena"], fila = (a, b) => el("div", {}, el("dt", {}, a), el("dd", {}, b)); $$("[data-forma]", panel).forEach((q) => q.setAttribute("aria-pressed", String(q.dataset.forma === E.pago))); cta.replaceChildren(...[cup && fila(`Premio por racha, ${C.premio} %`, "−" + pesos(lista - p)), fila(x.a, pesos(x.ya)), fila(x.b, x.r ? pesos(x.r) : "Nada"), mitad && fila("La otra mitad", E.rival)].filter(Boolean)); bot.textContent = `Pagar ${pesos(x.ya)}`; const pz = $("[data-plazo]", panel); if (pz) pz.textContent = plazo(E.f, E.h, E.pago === "todo"); };
     const nom = el("input", { id: "r-nom", name: "nombre", autocomplete: "name", maxlength: "40", required: true, value: G.quien || "" }), tel = el("input", { id: "r-tel", name: "tel", type: "tel", inputmode: "tel", autocomplete: "tel", maxlength: "20", required: true });
     panel.replaceChildren(volver("cancha"), ...tit(cual(), `${C.canchas[E.c].n}. ${C.canchas[E.c].t}.`),
       el("form", { novalidate: true, onsubmit: (e) => { e.preventDefault(); const q = nom.value.trim().replace(/\s+/g, " "); if (q.length < 2) { er.textContent = "Escribí tu nombre."; return nom.focus(); } if (tel.value.replace(/\D/g, "").length < 8) { er.textContent = "Escribí tu WhatsApp, con característica."; return tel.focus(); }
-        G.quien = q; E.turno = { f: E.f, h: E.h, c: E.c, p, quien: q, rival: E.rival, pago: E.pago }; G.desafio = null; G.turnos.push(E.turno); G.cupon = false; G.turnos.sort((a, b) => (a.f + dos(a.h / 60)).localeCompare(b.f + dos(b.h / 60))); guardar(); E.rival = ""; ir("listo"); chapa(); } },
+        G.quien = q; E.turno = { f: E.f, h: E.h, c: E.c, p, quien: q, rival: E.rival, ok: mitad, mitad, pago: E.pago }; G.desafio = null; G.turnos.push(E.turno); if (cup) G.cupon = false; if (E.rival && !mitad) confirma(E.turno); E.ya = false; G.turnos.sort((a, b) => (a.f + dos(a.h / 60)).localeCompare(b.f + dos(b.h / 60))); guardar(); E.rival = ""; ir("listo"); chapa(); } },
         el("label", { for: "r-nom" }, "Nombre"), nom, el("label", { for: "r-tel" }, "WhatsApp"), tel, er,
         el("div", { class: "formas", role: "group", "aria-label": "Cómo pagás" }, Object.entries(formas).map(([k, x]) => el("button", { type: "button", "data-forma": k, onclick: () => { E.pago = k; cobro(); } }, x.n))), cta, bot, el("p", { class: "fina", "data-plazo": "" }, plazo(E.f, E.h)), el("p", { class: "fina" }, "Demostración: no se cobra nada.")));
     cobro();
   } else {
-    const t = E.turno, x = C.canchas[t.c], mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.maps);
-    const msg = `Jugamos ${cuando(t.f)} a las ${hhmm(t.h)} en ${C.nombre}, ${x.n.toLowerCase()}${t.rival ? `, contra ${t.rival}` : ""}. Somos ${x.j}: ${pesos(Math.ceil(t.p / x.j / 100) * 100)} cada uno${t.pago === "todo" ? " (ya está todo pagado)" : ""}. ${C.direccion}: ${mapa}`;
-    panel.replaceChildren(...tit("Turno confirmado.", `${may(cuando(t.f).replace(/^el /, ""))} a las ${hhmm(t.h)}, ${x.n.toLowerCase()}${t.rival ? `, contra ${t.rival}` : ""}.`),
-      el("p", { class: "cada" }, el("b", {}, pesos(Math.ceil(t.p / x.j / 100) * 100)), ` cada uno, si son ${x.j}`), el("p", { class: "fina" }, (t.pago === "todo" ? "Turno pagado completo. " : "") + plazo(t.f, t.h)),
-      el("a", { class: "bt ancho", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener" }, "Avisar al equipo por WhatsApp"),
-      el("div", { class: "fila chica" }, el("button", { type: "button", onclick: () => ics(t) }, "Agendarlo"), el("button", { type: "button", onclick: () => { G.turnos = G.turnos.filter((q) => q !== t && !(q.f === t.f && q.h === t.h && q.c === t.c)); guardar(); E.turno = null; ir("hora"); chapa(); avisar(limite(t.f, t.h) ? `Turno cancelado. ${t.pago === "todo" ? "Se devuelve todo" : "La seña se devuelve"}.` : `Turno cancelado. La seña queda para el complejo${t.pago === "todo" ? " y se devuelve el resto" : ""}.`); } }, "Cancelar turno"), el("button", { type: "button", onclick: () => ir("hora", ".dia[aria-pressed=true]") }, "Reservar otro")));
+    const t = E.turno, x = C.canchas[t.c], mapa = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.maps), paso = !vigente(t), todo = t.pago === "todo";
+    const msg = `Jugamos ${cuando(t.f)} a las ${hhmm(t.h)} en ${C.nombre}, ${x.n.toLowerCase()}${t.rival ? `, contra ${t.rival}` : ""}. Somos ${x.j}: ${pesos(Math.ceil(t.p / x.j / 100) * 100)} cada uno${todo ? (t.mitad ? " (nuestra mitad ya está pagada)" : " (ya está todo pagado)") : ""}. ${C.direccion}: ${mapa}`;
+    const otro = el("button", { type: "button", onclick: () => ir("hora", ".dia[aria-pressed=true]") }, "Reservar otro");
+    panel.replaceChildren(...[...tit(t.conf ? { G: "Ganaron.", E: "Empataron.", P: "Perdieron." }[t.res] : t.res ? "Resultado cargado." : paso ? "¿Cómo salió?" : "Turno confirmado.", `${may(cuando(t.f).replace(/^el /, ""))} a las ${hhmm(t.h)}, ${x.n.toLowerCase()}${t.rival ? `, contra ${t.rival}` : ""}.`),
+      t.rival && resultado(t, paso),
+      !t.conf && !t.res && !paso && [el("p", { class: "cada" }, el("b", {}, pesos(Math.ceil(t.p / x.j / 100) * 100)), ` cada uno, si son ${x.j}`), el("p", { class: "fina" }, (todo ? (t.mitad ? "Tu mitad está pagada. " : "Turno pagado completo. ") : "") + plazo(t.f, t.h, todo)),
+        el("a", { class: "bt ancho" + (t.rival && t.ok ? " liso" : ""), href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener" }, "Avisar al equipo por WhatsApp")],
+      el("div", { class: "fila chica" }, ...(t.conf || t.res || paso ? [otro] : [el("button", { type: "button", onclick: () => ics(t) }, "Agendarlo"), el("button", { type: "button", onclick: () => { G.turnos = G.turnos.filter((q) => q !== t && !(q.f === t.f && q.h === t.h && q.c === t.c)); guardar(); E.turno = null; ir("hora"); chapa(); avisar(limite(t.f, t.h) ? `Turno cancelado. ${todo ? "Se devuelve todo" : "La seña se devuelve"}.` : `Turno cancelado. La seña queda para el complejo${todo ? " y se devuelve el resto" : ""}.`); } }, "Cancelar turno"), otro]))].flat().filter(Boolean));
   }
 }
+// El resultado: lo carga un equipo, lo confirma el otro y recién ahí mueve el ranking.
+function resultado(t, paso) {
+  const caja = (...h) => el("div", { class: "res" }, h);
+  if (!t.ok) return caja(el("p", { role: "status" }, `Esperando que ${t.rival} confirme. Si acepta, el partido suma al ranking.`));
+  if (!G.equipo) return caja(el("p", {}, "Anotá a tu equipo para cargar el resultado."), el("button", { class: "bt ancho", type: "button", onclick: () => inscribir(() => pintar()) }, "Anotar mi equipo"));
+  if (t.conf) { const { yo, puesto } = liga(), u = t.mov; return caja(el("p", { class: "suma", role: "status" }, el("b", {}, (u.d > 0 ? "+" : u.d < 0 ? "−" : "") + Math.abs(u.d)), el("span", {}, `puntos. ${u.antes && u.antes !== puesto ? `Del puesto ${u.antes} al ${puesto}.` : `Puesto ${puesto} de ${C.equipos.length + 1}.`}`)),
+    el("p", {}, u.cupon ? `Tres seguidas: ${C.premio} % menos en la próxima reserva.` : t.res === "G" ? `${yo.racha === 1 ? "Una victoria" : `${yo.racha} victorias`} en la racha${yo.racha % 3 ? `. ${3 - (yo.racha % 3) === 1 ? "Falta 1" : `Faltan ${3 - (yo.racha % 3)}`} para el ${C.premio} % menos` : ""}.` : "La racha vuelve a empezar."),
+    el("button", { class: "bt ancho", type: "button", onclick: () => { abiertoEq = G.equipo.n; equipos(); irA("equipos"); } }, "Ver el ranking")); }
+  if (t.res) return caja(el("p", { role: "status" }, `Pusiste que ${{ G: "ganaron", E: "empataron", P: "perdieron" }[t.res]}. Falta que ${t.rival} lo confirme.`));
+  return caja(!paso && el("h3", {}, "¿Cómo salió?"), el("div", { class: "tres" }, [["G", "Ganamos"], ["E", "Empatamos"], ["P", "Perdimos"]].map(([k, n]) => el("button", { type: "button", "data-res": k, onclick: () => { t.res = k; guardar(); pintar(); validar(t); } }, n))), el("p", { class: "fina" }, paso ? "Suma cuando el rival lo confirma." : "Se carga cuando termina el partido. En esta demostración podés probarlo ahora."));
+}
+const refrescar = (t, aviso) => { if (E.paso === "listo" && E.turno === t) { pintar(); $(".tit", panel)?.focus({ preventScroll: true }); } else avisar(aviso); };
+function confirma(t) { setTimeout(() => { if (!G.turnos.includes(t)) return; t.ok = true; guardar(); refrescar(t, `${t.rival} confirmó el partido.`); }, 5000); }
+function validar(t) { setTimeout(() => { if (!G.turnos.includes(t) || t.conf || !G.equipo) return; const a = liga(); G.equipo.hist.push({ r: t.res, rival: t.rival, f: t.f }); const b = liga(), cupon = t.res === "G" && b.yo.racha > a.yo.racha && b.yo.racha % 3 === 0;
+  if (cupon) G.cupon = true; t.conf = true; t.mov = { d: b.yo.hist.at(-1).d, antes: a.yo.pj ? a.puesto : 0, cupon }; guardar(); equipos(); premios(); chapa(); escena(); refrescar(t, `${t.rival} confirmó el resultado.`); }, 3000); }
 function ics(t) {
   const d = new Date(t.f + "T00:00:00-03:00").getTime() + t.h * 6e4, z = (x) => new Date(x).toISOString().replace(/[-:]|\.\d+/g, ""), limpio = (x) => x.replace(/([,;\\])/g, "\\$1");
   const a = el("a", { href: URL.createObjectURL(new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mi Canchero//ES", "BEGIN:VEVENT", `UID:${t.f}-${t.h}-${t.c}@${C.slug}`, "DTSTAMP:" + z(Date.now()), "DTSTART:" + z(d), "DTEND:" + z(d + 36e5), "SUMMARY:" + limpio(`Fútbol en ${C.nombre}, ${C.canchas[t.c].n}`), "LOCATION:" + limpio(`${C.direccion}, ${C.ciudad}`), "END:VEVENT", "END:VCALENDAR"].join("\r\n")], { type: "text/calendar" })), download: "turno.ics" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-const mitur = $("#mi-turno"); function chapa() { const t = G.turnos[0]; mitur.hidden = !t || E.paso === "listo"; if (t) mitur.textContent = `Tu turno: ${cuando(t.f).replace(/^el (\S{3})\S* /, "$1 ")} ${hhmm(t.h)}`; }
-mitur.addEventListener("click", () => { E.turno = G.turnos[0]; mundo("futbol"); ir("listo", false); scrollTo(0, 0); });
+const mitur = $("#mi-turno"); const suyo = () => G.turnos.find((t) => !t.conf); function chapa() { const t = suyo(); mitur.hidden = !t || E.paso === "listo"; if (t) mitur.textContent = !vigente(t) ? "¿Cómo salió?" : `Tu turno: ${cuando(t.f).replace(/^el (\S{3})\S* /, "$1 ")} ${hhmm(t.h)}`; }
+mitur.addEventListener("click", () => { E.turno = suyo(); mundo("futbol"); ir("listo", false); scrollTo(0, 0); });
 let reloj = 0; const globo = $("#globo"); function avisar(t) { globo.textContent = t; globo.classList.add("ver"); clearTimeout(reloj); reloj = setTimeout(() => globo.classList.remove("ver"), 4200); }
 
 // ---------- torneos ----------
@@ -158,10 +193,10 @@ function tabla() {
   return Object.values(t).sort((a, b) => b.p - a.p || b.d - a.d || b.gf - a.gf);
 }
 function torneos() {
-  const L = C.llave, an = [...L.anotados, ...(G.equipo ? [G.equipo.n] : [])], f = proximo(L.dia), quedan = 8 - an.length, orden = [0, 7, 3, 4, 1, 6, 2, 5];
+  const L = C.llave, an = [...L.anotados, ...(G.equipo?.copa ? [G.equipo.n] : [])], entrar = () => { if (!G.equipo) return inscribir(null, true); G.equipo.copa = true; guardar(); torneos(); avisar(`${G.equipo.n} está en el ${L.n}.`); }, f = proximo(L.dia), quedan = 8 - an.length, orden = [0, 7, 3, 4, 1, 6, 2, 5];
   $("#llave").replaceChildren(el("header", {}, el("h3", {}, L.n), el("p", {}, `Empieza ${cuando(f)}. ${quedan === 1 ? "Queda 1 lugar" : `Quedan ${quedan} lugares`}.`)),
-    el("ol", { class: "cruces" }, [0, 1, 2, 3].map((i) => el("li", {}, [0, 1].map((k) => { const n = an[orden[i * 2 + k]]; return n ? el("span", { class: G.equipo?.n === n ? "yo" : "" }, escudo(n), n) : el("button", { type: "button", class: "hueco", onclick: () => (G.equipo ? avisar("Tu equipo ya está anotado.") : inscribir()) }, G.equipo ? "Lugar libre" : "Acá va tu equipo"); })))),
-    G.equipo ? el("p", { class: "sub" }, `${G.equipo.n} está adentro. `, el("button", { class: "enl", type: "button", onclick: () => { G.equipo = null; guardar(); equipos(); torneos(); avisar("Equipo dado de baja."); } }, "Darlo de baja")) : el("button", { class: "bt", type: "button", onclick: inscribir }, "Anotar mi equipo"));
+    el("ol", { class: "cruces" }, [0, 1, 2, 3].map((i) => el("li", {}, [0, 1].map((k) => { const n = an[orden[i * 2 + k]]; return n ? el("span", { class: G.equipo?.n === n ? "yo" : "" }, escudo(n), n) : el("button", { type: "button", class: "hueco", disabled: !!G.equipo?.copa, onclick: entrar }, G.equipo?.copa ? "Lugar libre" : "Acá va tu equipo"); })))),
+    G.equipo?.copa ? el("p", { class: "sub" }, `${G.equipo.n} está adentro. `, el("button", { class: "enl", type: "button", onclick: () => { G.equipo.copa = false; guardar(); torneos(); avisar("Equipo fuera del torneo. Sigue en el ranking."); } }, "Bajarlo del torneo")) : el("button", { class: "bt", type: "button", onclick: entrar }, G.equipo ? `Anotar a ${G.equipo.n}` : "Anotar mi equipo"));
   $("#copa").replaceChildren(el("header", {}, el("h3", {}, C.copa.n), el("p", {}, "En juego, todos contra todos.")),
     el("table", {}, el("thead", {}, el("tr", {}, ["Equipo", "PJ", "Dif", "Pts"].map((x, i) => el("th", { scope: "col", title: ["", "Partidos jugados", "Diferencia de gol", "Puntos"][i] || null }, x)))), el("tbody", {}, tabla().map((q, i) => el("tr", {}, el("th", { scope: "row" }, el("em", {}, i + 1), escudo(q.n), el("span", {}, q.n, el("small", {}, `${q.j} jugados, ${(q.d > 0 ? "+" : q.d < 0 ? "−" : "") + Math.abs(q.d)} de gol`))), el("td", {}, q.j), el("td", {}, (q.d > 0 ? "+" : q.d < 0 ? "−" : "") + Math.abs(q.d)), el("td", {}, el("b", {}, q.p)))))),
     el("h4", {}, "Lo que viene"), el("ul", { class: "viene" }, C.copa.proximos.map(([a, b, n, h]) => { const f = habil(n); return el("li", {}, el("span", {}, `${a} vs. ${b}`), el("time", {}, `${may(DIAS[dow(f)].slice(0, 3))} ${ddmm(f)}, ${hhmm(h)}`)); })));
@@ -170,35 +205,34 @@ function torneos() {
 // ---------- equipos ----------
 let abiertoEq = null;
 function equipos() {
-  const L = [...C.equipos, ...(G.equipo ? [{ ...G.equipo, forma: "", pts: 900, yo: true }] : [])], NOM = { G: "ganó", E: "empató", P: "perdió" };
+  const { L } = liga(), NOM = { G: "ganó", E: "empató", P: "perdió" };
   $("#ranking").replaceChildren(...L.map((e, i) => { const b = e.busca && proximo(e.busca[0]), ab = abiertoEq === e.n, c = (l) => [...e.forma].filter((x) => x === l).length;
-    return el("li", { class: (ab ? "abierto" : "") + (e.yo ? " yo" : "") }, el("button", { class: "eq", type: "button", "aria-expanded": String(ab), onclick: () => { abiertoEq = ab ? null : e.n; equipos(); $$("#ranking .eq")[i].focus({ preventScroll: true }); } }, el("em", {}, i + 1), escudo(e.n), el("span", { class: "nom" }, e.n), el("span", { class: "abajo" }, b && el("small", {}, "Busca rival"), el("span", { class: "forma", role: "img", "aria-label": e.forma ? "Últimos partidos: " + [...e.forma].map((x) => NOM[x]).join(", ") : "Sin partidos" }, [...e.forma].map((x) => el("u", { class: x })))), el("b", {}, e.yo ? "—" : e.pts)),
-      ab && el("div", { class: "det" }, el("p", {}, e.yo ? "Recién anotado. Suma puntos desde el primer partido." : `Capitán: ${e.cap}. ${e.forma.length} partidos: ganó ${c("G")}, empató ${c("E")}, perdió ${c("P")}.`), b && el("button", { class: "bt", type: "button", onclick: () => desafiar(e.n, b, e.busca[1]) }, `Desafiar, ${cuando(b).replace(/^el (\S{3})\S* /, "$1 ")}, ${hhmm(e.busca[1])}`))); }));
+    return el("li", { class: (ab ? "abierto" : "") + (e.yo ? " yo" : "") }, el("button", { class: "eq", type: "button", "aria-expanded": String(ab), onclick: () => { abiertoEq = ab ? null : e.n; equipos(); $$("#ranking .eq")[i].focus({ preventScroll: true }); } }, el("em", {}, i + 1), escudo(e.n), el("span", { class: "nom" }, e.n), el("span", { class: "abajo" }, b && el("small", {}, "Busca rival"), el("span", { class: "forma", role: "img", "aria-label": e.forma ? "Últimos partidos: " + [...e.forma].slice(-5).map((x) => NOM[x]).join(", ") : "Sin partidos" }, [...e.forma].slice(-5).map((x) => el("u", { class: x })))), el("b", {}, e.pj ? e.pts : "—")),
+      ab && el("div", { class: "det" }, el("p", {}, !e.pj ? "Recién anotado. Suma puntos desde el primer partido contra otro equipo." : `Capitán: ${e.cap}. ${e.pj === 1 ? "1 partido" : `${e.pj} partidos`}: ganó ${c("G")}, empató ${c("E")}, perdió ${c("P")}.`), e.yo && e.pj > 0 && el("ul", { class: "hist" }, e.hist.slice(-5).reverse().map((m) => el("li", {}, el("u", { class: m.r }), el("span", {}, `${{ G: "Le ganó a", E: "Empató con", P: "Perdió con" }[m.r]} ${m.rival}`), el("b", {}, (m.d > 0 ? "+" : m.d < 0 ? "−" : "") + Math.abs(m.d))))), e.yo && el("button", { class: "enl", type: "button", onclick: (x) => { if (!x.target.dataset.va) { x.target.dataset.va = 1; x.target.textContent = e.pj ? "Sí, borrarlo con su historial" : "Sí, borrarlo"; return; } G.equipo = null; G.cupon = false; guardar(); abiertoEq = null; equipos(); torneos(); premios(); pintar(); escena(); avisar("Equipo borrado."); } }, "Borrar mi equipo"), b && el("button", { class: "bt", type: "button", onclick: () => desafiar(e.n, b, e.busca[1]) }, `Desafiar, ${cuando(b).replace(/^el (\S{3})\S* /, "$1 ")}, ${hhmm(e.busca[1])}`))); }));
   $("#anotar").hidden = !!G.equipo;
 }
-function desafiar(n, f, h) { E.rival = n; E.f = f; E.h = libres(f, h).length ? h : HORAS.filter((x) => libres(f, x).length).sort((a, b) => Math.abs(a - h) - Math.abs(b - h))[0]; ir("desafio", false); scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" }); setTimeout(() => $(".tit", panel)?.focus({ preventScroll: true }), 700); }
+function desafiar(n, f, h) { if (!G.equipo) return inscribir(() => desafiar(n, f, h), false, `Para desafiar a ${n}, primero anotá al tuyo.`); E.ya = false; E.rival = n; E.f = f; E.h = libres(f, h).length ? h : HORAS.filter((x) => libres(f, x).length).sort((a, b) => Math.abs(a - h) - Math.abs(b - h))[0]; ir("desafio", false); scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" }); setTimeout(() => $(".tit", panel)?.focus({ preventScroll: true }), 700); }
 function responder() { const d = G.desafio; setTimeout(() => { if (G.desafio !== d || !d) return; d.ok = true; guardar(); if (E.paso === "desafio" && E.rival === d.n) { pintar(); $(".tit", panel)?.focus({ preventScroll: true }); } else avisar(`${d.n} aceptó el desafío.`); }, 5000); }
-const dlg = $("#equipo"), inscribir = () => { $("#e-error").textContent = ""; dlg.showModal(); };
-$("#anotar").addEventListener("click", inscribir); $("#e-cerrar").addEventListener("click", () => dlg.close()); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+const dlg = $("#equipo"), inscribir = (luego, copa, para) => { sigue = luego; alTorneo = !!copa; $("#e-error").textContent = ""; $("#e-para").textContent = para || (copa ? `Entra al ${C.llave.n} y al ranking.` : "Entra al ranking y suma con cada partido contra otro equipo."); dlg.showModal(); }; let sigue = null, alTorneo = false;
+$("#anotar").addEventListener("click", () => inscribir()); $("#e-cerrar").addEventListener("click", () => dlg.close()); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 $("#e-form").addEventListener("submit", (e) => {
   e.preventDefault(); const [n, cap, tel] = ["#e-nom", "#e-cap", "#e-tel"].map((s) => $(s)), v = n.value.trim().replace(/\s+/g, " "), mal = (x, t) => { $("#e-error").textContent = t; x.focus(); };
   if (v.length < 2) return mal(n, "Escribí el nombre del equipo."); if (C.equipos.some((q) => q.n.toLowerCase() === v.toLowerCase())) return mal(n, "Ya hay un equipo con ese nombre."); if (cap.value.trim().length < 2) return mal(cap, "Escribí quién es el capitán."); if (tel.value.replace(/\D/g, "").length < 8) return mal(tel, "Escribí un WhatsApp, con característica.");
-  G.equipo = { n: v, cap: cap.value.trim() }; guardar(); dlg.close(); abiertoEq = null; torneos(); equipos(); avisar(`${v} ya está en el ranking. Con 3 victorias seguidas, ${C.premio} % menos.`); });
+  G.equipo = { n: v, cap: cap.value.trim(), hist: [], copa: alTorneo }; guardar(); dlg.close(); abiertoEq = null; torneos(); equipos(); premios(); const sg = sigue; sigue = null; avisar(alTorneo ? `${v} está en el ${C.llave.n} y en el ranking.` : `${v} está en el ranking. Desafiá a un equipo para sumar.`); sg?.(); });
 
-// ---------- premios: tocás «Ganamos» y se va desbloqueando lo mismo que da el sistema ----------
-const LOGROS = [["Primer triunfo", "Tu primera victoria confirmada.", 1, "1"], ["Racha de 3", "Tres victorias seguidas contra rivales distintos.", 3, "3"], ["Racha de 5", "Cinco victorias seguidas contra rivales distintos.", 5, "5"], ["Invicto", "Cinco partidos seguidos sin perder.", 5, "∞"], ["Racha de 10", "Diez victorias seguidas contra rivales distintos.", 10, "10"], ["Veterano", "Diez partidos jugados.", 10, "X"], ["Mata\u00adgigantes", "Ganarle a un rival con 150 puntos más.", 0, "+"], ["Histórico", "Veinticinco partidos jugados.", 0, "25"]];
-let gan = 0, cualLogro = null;
+// ---------- premios: lo que tu equipo fue ganando con sus partidos ----------
+const LOGROS = [["Primer triunfo", "Tu primera victoria confirmada.", "1", (y) => y.mejor >= 1], ["Racha de 3", "Tres victorias seguidas contra rivales distintos.", "3", (y) => y.mejor >= 3], ["Racha de 5", "Cinco victorias seguidas contra rivales distintos.", "5", (y) => y.mejor >= 5], ["Invicto", "Cinco partidos seguidos sin perder.", "∞", (y) => y.invicto >= 5], ["Racha de 10", "Diez victorias seguidas contra rivales distintos.", "10", (y) => y.mejor >= 10], ["Veterano", "Diez partidos jugados.", "X", (y) => y.pj >= 10], ["Mata\u00adgigantes", "Ganarle a un rival con 150 puntos más.", "+", (y) => y.mata], ["Histórico", "Veinticinco partidos jugados.", "25", (y) => y.pj >= 25]];
+let cualLogro = null;
 function premios(foco) {
-  const abre = (n) => LOGROS.filter((l) => l[2] === n).map((l) => l[0]), nuevos = abre(gan), sig = LOGROS.find((l) => l[2] > gan), faltan = sig && sig[2] - gan;
-  const dice = cualLogro != null ? `${LOGROS[cualLogro][0]}: ${LOGROS[cualLogro][1]}` : !gan ? "Probalo: tocá «Ganamos» y mirá qué se desbloquea." : gan === 3 ? `Cupón del ${C.premio} % desbloqueado, y la insignia Racha de 3.` : nuevos.length ? `Desbloqueaste ${nuevos.join(" y ")}.` : sig ? `${gan} seguidas. ${faltan === 1 ? "Falta 1" : `Faltan ${faltan}`} para ${sig[0]}.` : "";
+  const { yo } = liga(), n = luces(), falta = 3 - n, tiene = (l) => !!yo?.pj && l[3](yo), son = LOGROS.filter(tiene).length;
+  const dice = cualLogro != null ? `${LOGROS[cualLogro][0]}: ${LOGROS[cualLogro][1]}` : !yo ? "Anotá a tu equipo y empezá a sumar." : G.cupon ? "Descuento ganado. Se aplica solo en la próxima reserva." : !yo.pj ? "Todavía no jugaron. Desafiá a un equipo para sumar la primera." : `${son ? `${yo.n} tiene ${son === 1 ? "1 insignia" : `${son} insignias`}. ` : ""}${falta === 1 ? "Falta 1 victoria" : `Faltan ${falta} victorias seguidas`} para el descuento.`;
   $("#logros").replaceChildren(...[
-    el("div", { class: "racha" + (gan >= 3 ? " lista" : "") }, el("div", { class: "bolas", role: "img", "aria-label": `${Math.min(3, gan)} de 3 victorias seguidas` }, [1, 2, 3].map((n) => el("i", { class: gan >= n ? "si" : "" }, n))), el("p", {}, el("b", {}, `${C.premio} % menos`), el("span", {}, gan >= 3 ? "En tu próxima reserva" : "Con 3 victorias seguidas"))),
+    el("div", { class: "racha" + (n >= 3 ? " lista" : "") }, el("div", { class: "bolas", role: "img", "aria-label": `${n} de 3 victorias seguidas` }, [1, 2, 3].map((k) => el("i", { class: n >= k ? "si" : "" }, k))), el("p", {}, el("b", {}, `${C.premio} % menos`), el("span", {}, n >= 3 ? "En tu próxima reserva" : "Con 3 victorias seguidas"))),
     el("p", { class: "dice", role: "status" }, dice),
-    el("ul", { class: "insignias" }, LOGROS.map(([n, , pide, s], i) => el("li", {}, el("button", { type: "button", class: (pide && gan >= pide ? "si" : "") + (cualLogro === i ? " ve" : ""), "aria-label": `${n}: ${LOGROS[i][1]} ${pide && gan >= pide ? "Desbloqueada" : "Bloqueada"}`, onclick: () => { cualLogro = cualLogro === i ? null : i; premios(`.insignias li:nth-child(${i + 1}) button`); } }, el("i", { "aria-hidden": "true" }, s), n)))),
+    el("ul", { class: "insignias" }, LOGROS.map((l, i) => el("li", {}, el("button", { type: "button", class: (tiene(l) ? "si" : "") + (cualLogro === i ? " ve" : ""), "aria-label": `${l[0]}: ${l[1]} ${tiene(l) ? "Desbloqueada" : "Bloqueada"}`, onclick: () => { cualLogro = cualLogro === i ? null : i; premios(`.insignias li:nth-child(${i + 1}) button`); } }, el("i", { "aria-hidden": "true" }, l[2]), l[0])))),
     C.beneficios && el("ul", { class: "bene" }, C.beneficios.map(([a, b]) => el("li", {}, el("b", {}, a), el("span", {}, b)))),
     el("p", { class: "copas" }, el("i", { "aria-hidden": "true" }), el("span", {}, el("b", {}, "Trofeos de torneo. "), "El campeón y el subcampeón los suman a la vitrina del equipo.")),
-    el("button", { class: "bt ancho ganar", type: "button", onclick: () => { cualLogro = null; gan = gan >= 10 ? 0 : gan + 1; if (gan === 3) { G.cupon = true; guardar(); pintar(); } premios(".ganar"); escena(); } }, gan >= 10 ? "Empezar de nuevo" : "Ganamos"),
-    gan >= 3 ? el("button", { class: "enl usar", type: "button", onclick: () => { ir("hora", false); irA("reservar"); } }, G.cupon ? "Reservar con el descuento" : "Reservar") : el("p", { class: "fina" }, "Es una prueba. En el sistema, el rival o el complejo confirma cada resultado.")].filter(Boolean));
+    el("button", { class: "bt ancho usar", type: "button", onclick: () => { if (!G.equipo) return inscribir(); if (G.cupon) { E.rival = ""; ir("hora", false); irA("reservar"); } else irA("equipos"); } }, !yo ? "Anotar mi equipo" : G.cupon ? "Reservar con el descuento" : "Desafiar a un equipo")].filter(Boolean));
   if (foco) $(foco, $("#logros"))?.focus({ preventScroll: true });
 }
 
@@ -229,5 +263,5 @@ if (C.gym) {
 
 // ---------- abierto ahora ----------
 { const hoyAbre = abierto(HOY.iso) && HOY.min >= C.abre && HOY.min < C.cierra, cola = C.cierra > 1440 && HOY.min < C.cierra - 1440 && abierto(mas(-1)), fin = hhmm(C.cierra % 1440); $("#ahora").textContent = hoyAbre || cola ? `Abierto ahora, hasta las ${fin}` : abierto(HOY.iso) && HOY.min < C.abre ? `Abre hoy a las ${hhmm(C.abre)}` : `Cerrado ahora. Abre ${cuando(habil(1))} a las ${hhmm(C.abre)}`; }
-pintar(); torneos(); equipos(); premios(); chapa(); if (C.mundos) { const id = location.hash.slice(1); mundo(mundoDe(id) || "futbol"); if (id && id !== secs[0].id) $("#" + id)?.scrollIntoView({ behavior: "instant" }); else if (id) scrollTo(0, 0); } recorrer(); requestAnimationFrame(() => H.classList.add("lista"));
+pintar(); torneos(); equipos(); premios(); chapa(); G.desafio && !G.desafio.ok && responder(); G.turnos.forEach((t) => { if (t.rival && t.ok === false) confirma(t); else if (t.res && !t.conf) validar(t); }); if (C.mundos) { const id = location.hash.slice(1); mundo(mundoDe(id) || "futbol"); if (id && id !== secs[0].id) $("#" + id)?.scrollIntoView({ behavior: "instant" }); else if (id) scrollTo(0, 0); } recorrer(); requestAnimationFrame(() => H.classList.add("lista"));
 if (document.readyState === "complete") montar(); else addEventListener("load", () => setTimeout(montar, 60));
