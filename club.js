@@ -161,7 +161,7 @@ function pintar() {
       t.rival && resultado(t, paso),
       !t.conf && !t.res && !paso && [el("p", { class: "cada" }, el("b", {}, pesos(Math.ceil(t.p / x.j / 100) * 100)), ` cada uno, si son ${x.j}`), el("p", { class: "fina" }, (todo ? (t.mitad ? "Tu mitad está pagada. " : "Turno pagado completo. ") : "") + plazo(t.f, t.h, todo)),
         el("a", { class: "bt ancho" + (t.rival && t.ok ? " liso" : ""), href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener" }, "Avisar al equipo por WhatsApp"), C.bar && barra(t)],
-      el("div", { class: "fila chica" }, ...(t.conf || t.res || paso ? [otro] : [el("button", { type: "button", onclick: () => ics(t) }, "Agendarlo"), el("button", { type: "button", onclick: () => { G.turnos = G.turnos.filter((q) => q !== t && !(q.f === t.f && q.h === t.h && q.c === t.c)); guardar(); E.turno = null; ir("hora"); chapa(); avisar(limite(t.f, t.h) ? `Turno cancelado. ${todo ? "Se devuelve todo" : "La seña se devuelve"}.` : `Turno cancelado. La seña queda para el complejo${todo ? " y se devuelve el resto" : ""}.`); } }, "Cancelar turno"), otro]))].flat().filter(Boolean));
+      el("div", { class: "fila chica" }, ...(t.conf || t.res || paso ? [otro] : [el("a", { href: agenda(t), target: "_blank", rel: "noopener" }, "Agendar en Google"), el("button", { type: "button", onclick: () => { G.turnos = G.turnos.filter((q) => q !== t && !(q.f === t.f && q.h === t.h && q.c === t.c)); guardar(); E.turno = null; ir("hora"); chapa(); avisar(limite(t.f, t.h) ? `Turno cancelado. ${todo ? "Se devuelve todo" : "La seña se devuelve"}.` : `Turno cancelado. La seña queda para el complejo${todo ? " y se devuelve el resto" : ""}.`); } }, "Cancelar turno"), otro]))].flat().filter(Boolean));
   }
 }
 // ---------- el bar: aparece con el turno confirmado y se arma tocando ----------
@@ -196,9 +196,10 @@ const refrescar = (t, aviso) => { if (E.paso === "listo" && E.turno === t) { pin
 function confirma(t) { setTimeout(() => { if (!G.turnos.includes(t)) return; t.ok = true; guardar(); refrescar(t, `${t.rival} confirmó el partido.`); }, 5000); }
 function validar(t) { setTimeout(() => { if (!G.turnos.includes(t) || t.conf || !G.equipo) return; const a = liga(); G.equipo.hist.push({ r: t.res, rival: t.rival, f: t.f }); const b = liga(), cupon = t.res === "G" && b.yo.racha > a.yo.racha && b.yo.racha % 3 === 0;
   if (cupon) G.cupon = true; t.conf = true; t.mov = { d: b.yo.hist.at(-1).d, antes: a.yo.pj ? a.puesto : 0, cupon }; guardar(); equipos(); premios(); chapa(); escena(); refrescar(t, `${t.rival} confirmó el resultado.`); }, 3000); }
-function ics(t) {
-  const d = new Date(t.f + "T00:00:00-03:00").getTime() + t.h * 6e4, z = (x) => new Date(x).toISOString().replace(/[-:]|\.\d+/g, ""), limpio = (x) => x.replace(/([,;\\])/g, "\\$1");
-  const a = el("a", { href: URL.createObjectURL(new Blob([["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Mi Canchero//ES", "BEGIN:VEVENT", `UID:${t.f}-${t.h}-${t.c}@${C.slug}`, "DTSTAMP:" + z(Date.now()), "DTSTART:" + z(d), "DTEND:" + z(d + 36e5), "SUMMARY:" + limpio(`Fútbol en ${C.nombre}, ${C.canchas[t.c].n}`), "LOCATION:" + limpio(`${C.direccion}, ${C.ciudad}`), "END:VEVENT", "END:VCALENDAR"].join("\r\n")], { type: "text/calendar" })), download: "turno.ics" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+// Google Calendar con el turno ya cargado: sólo queda tocar Guardar.
+function agenda(t) {
+  const d = Date.parse(`${t.f}T00:00:00-03:00`) + t.h * 6e4, z = (x) => new Date(x).toISOString().replace(/[-:]|\.\d{3}/g, "");
+  return "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: `Fútbol en ${C.nombre}, ${C.canchas[t.c].n}`, dates: `${z(d)}/${z(d + 36e5)}`, location: `${C.direccion}, ${C.ciudad}`, details: "Turno de prueba, hecho en una demostración de Mi Canchero.", ctz: "America/Argentina/Buenos_Aires" });
 }
 const mitur = $("#mi-turno"); const suyo = () => G.turnos.find((t) => !t.conf); function chapa() { const t = suyo(); mitur.hidden = !t || E.paso === "listo" || E.paso === "bar"; if (t) mitur.textContent = !vigente(t) ? "¿Cómo salió?" : `Tu turno: ${cuando(t.f).replace(/^el (\S{3})\S* /, "$1 ")} ${hhmm(t.h)}`; }
 mitur.addEventListener("click", () => { E.turno = suyo(); mundo("futbol"); ir("listo", false); scrollTo(0, 0); });
