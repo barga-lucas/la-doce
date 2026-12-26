@@ -61,7 +61,7 @@ let M = null, quieto = calma.matches, pausa = false, k = 1, de = "todo", a = "to
 const TODAS = C.canchas.map((_, i) => i), VISTA = { reservar: "todo", torneos: "tabla", equipos: "bar", premios: "agenda", como: "agenda", llegar: "final" }, SEC = $$("main > section");
 // Un complejo puede tener varios mundos (fútbol, actividades, estética). Cada uno muestra sus secciones, con su color y su escena.
 let Mu = "futbol", secs = SEC;
-const Otro = { m: null, cola: [], poner(n, v) { this.m ? this.m.poner(n, v) : this.cola.push([n, v]); }, async montar() { if (this.pide || navigator.connection?.saveData) return; this.pide = true; try { const { mundo: hacer } = await import("./cancha.js"), cv = $("#escena2"); this.m = hacer(cv, { quieto }); this.cola.forEach(([n, v]) => this.m.poner(n, v)); new ResizeObserver(() => this.m?.medir()).observe(cv); cv.addEventListener("webglcontextlost", () => { this.m?.andar(false); this.m = null; H.classList.remove("viva2"); }); H.classList.add("viva2"); this.ver(); recorrer(); } catch { /* sin 3D funciona igual */ } }, ver() { this.m?.mostrar(Mu === "estetica" ? "calma" : "sala"); } };
+const Otro = { m: null, cola: [], poner(n, v) { this.m ? this.m.poner(n, v) : this.cola.push([n, v]); }, async montar() { if (this.pide || navigator.connection?.saveData) return; this.pide = true; try { const { mundo: hacer } = await import("./cancha.js"), cv = $("#escena2"); this.m = hacer(cv, { quieto, tonos: C.temas && { acento: T.acento, fondo: T.noche, panel: "#433c1b" } }); this.cola.forEach(([n, v]) => this.m.poner(n, v)); new ResizeObserver(() => this.m?.medir()).observe(cv); cv.addEventListener("webglcontextlost", () => { this.m?.andar(false); this.m = null; H.classList.remove("viva2"); }); H.classList.add("viva2"); this.ver(); recorrer(); } catch { /* sin 3D funciona igual */ } }, ver() { this.m?.mostrar(Mu === "estetica" ? "calma" : "sala"); } };
 function mundo(id) {
   if (!C.mundos) return; Mu = id; H.dataset.mundo = id; SEC.forEach((s) => (s.hidden = !!s.dataset.mundo && s.dataset.mundo !== id)); secs = SEC.filter((s) => !s.hidden);
   $$(".mundos a").forEach((x) => (x.dataset.m === id ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"))); $$(".nav a").forEach((x) => (x.hidden = !!x.dataset.m && x.dataset.m !== id));
@@ -272,6 +272,29 @@ function premios(foco) {
   if (foco) $(foco, $("#logros"))?.focus({ preventScroll: true });
 }
 
+// ---------- la cuenta del jugador: en la muestra alcanza con el nombre y queda en este navegador ----------
+const cta = $("#cuenta"), bIng = $("#ingreso"), pila = (n) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+function sesion() { $("span", bIng).textContent = G.yo ? "Mi perfil" : "Ingresar"; bIng.setAttribute("aria-label", G.yo ? `Mi perfil, ${G.yo.n}` : "Ingresar"); if (G.yo && !$("#e-cap").value) $("#e-cap").value = G.yo.n; }
+function cuenta() {
+  const cerrar = el("button", { class: "enl", type: "button", onclick: () => cta.close() }, "Cerrar"), va = (id) => { cta.close(); irA(id); };
+  if (!G.yo) {
+    const mal = el("p", { class: "mal", role: "alert" }), nom = el("input", { id: "c-nom", maxlength: "40", autocomplete: "name", placeholder: "Nombre y apellido" });
+    cta.replaceChildren(el("form", { novalidate: "", onsubmit: (e) => { e.preventDefault(); const n = nom.value.trim().replace(/\s+/g, " "); if (n.length < 2) { mal.textContent = "Escribí tu nombre."; nom.focus(); return; } G.yo = { n }; guardar(); sesion(); cuenta(); avisar(`Hola, ${n.split(" ")[0]}. Ya entraste.`); } },
+      el("h2", { id: "t-cta" }, "Ingresá"), el("p", { class: "sub" }, "En tu perfil ves tus turnos, tu equipo y lo que fueron ganando."), el("label", { for: "c-nom" }, "Tu nombre"), nom, mal, el("button", { class: "bt ancho", type: "submit" }, "Ingresar"),
+      el("p", { class: "fina" }, "Es una muestra: no pide contraseña y queda guardado sólo en este navegador. En el sistema se entra con Google o con correo y contraseña."),
+      C.ingreso && el("a", { class: "bt liso ancho", href: C.ingreso }, "Probar el ingreso del sistema"), cerrar));
+    return;
+  }
+  const { yo, puesto } = liga(), q = (l) => [...(yo?.forma || "")].filter((x) => x === l).length, ts = G.turnos.filter((t) => vigente(t) && !t.conf), son = LOGROS.filter((l) => yo?.pj && l[3](yo));
+  cta.replaceChildren(el("div", { class: "perfil" }, el("header", {}, el("i", { "aria-hidden": "true" }, pila(G.yo.n)), el("div", {}, el("h2", { id: "t-cta" }, G.yo.n), el("p", {}, yo ? `Juega en ${yo.n}` : "Todavía sin equipo"))),
+    yo && el("dl", {}, [["Puntos", yo.pts.toLocaleString("es-AR")], ["Puesto", yo.pj ? `${puesto}.º` : "–"], ["Ganados", q("G")]].map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))),
+    el("h3", {}, "Mis turnos"), ts.length ? el("ul", {}, ts.map((t) => el("li", {}, el("button", { class: "enl", type: "button", onclick: () => { cta.close(); E.turno = t; mundo("futbol"); ir("listo", false); scrollTo(0, 0); } }, `${may(cuando(t.f).replace(/^el /, ""))}, ${hhmm(t.h)}${t.rival ? `, contra ${t.rival}` : ""}`)))) : el("p", { class: "sub" }, "No tenés turnos reservados."),
+    el("h3", {}, "Insignias"), el("p", { class: "sub" }, son.length ? son.map((l) => l[0]).join(", ") + "." : yo ? "Llegan con las victorias." : "Anotá a tu equipo para empezar a ganarlas."),
+    el("button", { class: "bt ancho", type: "button", onclick: () => { cta.close(); yo ? irA("reservar") : inscribir(); } }, yo ? "Reservar" : "Anotar mi equipo"), yo && el("button", { class: "bt liso ancho", type: "button", onclick: () => va("premios") }, "Ver los premios"),
+    el("div", { class: "pie" }, el("button", { class: "enl", type: "button", onclick: () => { delete G.yo; $("#e-cap").value = ""; guardar(); sesion(); cta.close(); avisar("Saliste de tu cuenta."); } }, "Salir"), cerrar)));
+}
+bIng.addEventListener("click", () => { cuenta(); cta.showModal(); }); cta.addEventListener("click", (e) => { if (e.target === cta) cta.close(); }); sesion();
+
 // ---------- actividades y estética ----------
 const tiraDias = (fs, S, ver) => el("div", { class: "dias", role: "group", "aria-label": "Día" }, fs.map((f) => el("button", { class: "dia", type: "button", "aria-pressed": String(f === S.f), "aria-label": `${may(DIAS[dow(f)])} ${ddmm(f)}`, onclick: () => { S.f = f; S.h = null; ver(".dia[aria-pressed=true]"); } }, el("span", {}, f === HOY.iso ? "hoy" : DIAS[dow(f)].slice(0, 3)), el("b", {}, +f.slice(8)))));
 const reponer = (caja, foco, nodos) => { const x = $(".dias", caja)?.scrollLeft; caja.replaceChildren(...nodos.filter(Boolean)); const d = $(".dias", caja); if (d) d.scrollLeft = x ?? 0; if (foco) $(foco, caja)?.focus({ preventScroll: true }); };
@@ -295,6 +318,7 @@ if (C.gym) {
     reponer(cs, foco, [tiraDias(sf, Z, salud), el("div", { class: "ops dos", role: "group", "aria-label": "Momento del día" }, ["Mañana", "Tarde"].map((t, i) => el("button", { class: "op", type: "button", "aria-pressed": String(i === Z.m), disabled: Z.f === HOY.iso && !i && HOY.min > 660, onclick: () => { Z.m = i; salud(".op[aria-pressed=true]"); } }, t))),
       el("label", { for: "s-que", class: "sr" }, "Qué te gustaría hacerte (opcional)"), el("input", { id: "s-que", maxlength: "80", autocomplete: "off", placeholder: "Qué te gustaría hacerte (opcional)", value: q, oninput: ir_ }), el("a", { class: "bt ancho", id: "s-ir", target: "_blank", rel: "noopener" }, "Pedir turno por WhatsApp"), el("p", { class: "fina" }, `${s.n} te confirma el horario y el valor.`)]); ir_(); };
   salud();
+  $$("[data-que]").forEach((a) => a.addEventListener("click", () => { const q = $("#s-que"); q.value = a.dataset.que; salud(); }));
 }
 
 // ---------- abierto ahora ----------
