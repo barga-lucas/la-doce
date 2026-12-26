@@ -66,7 +66,7 @@ const poner = (t) => { if (M && t !== cartel) { cartel = t; M.escribir(t, T.tint
 function escena() {
   if (!M) return; const h = E.mira ?? E.h;
   const gan = luces(); if (H.dataset.acto === "premios" && gan) { poner(gan >= 3 ? `${C.premio} % menos` : `${gan} de 3`); M.vaciar([]); M.encender(gan >= 3 ? TODAS : TODAS.slice(0, gan)); return; }
-  if (E.paso === "listo") { poner(E.turno.quien); M.vaciar([]); M.encender([E.turno.c]); }
+  if (E.paso === "listo" || E.paso === "bar") { poner(E.turno.quien); M.vaciar([]); M.encender([E.turno.c]); }
   else if (h != null && enTurnos()) { const l = libres(E.f, h); poner(C.cartel); M.vaciar(TODAS); M.encender(E.paso === "datos" ? [E.c] : l); }
   else { poner(C.cartel); M.vaciar([]); M.encender(TODAS); }
   M.enfocar(E.c ?? 0);
@@ -179,7 +179,7 @@ function pintarBar() {
     const caja = el("div", { class: "cosa" }, el("button", { class: "sumar", type: "button", onclick: () => { b[k] = Math.min(20, (b[k] || 0) + 1); poner(true); } }, dib(x.d), el("span", {}, x.n), el("small", {}, pesos(x.p))), n, menos);
     return { caja, poner() { const q = b[k] || 0; caja.classList.toggle("hay", q > 0); n.textContent = q || ""; menos.hidden = !q; caja.firstChild.setAttribute("aria-label", `Sumar ${x.n}, ${pesos(x.p)}${q ? `. Llevan ${q}` : ""}`); } }; });
   const poner = (cae) => { cosas.forEach((x) => x.poner()); const hay = Object.keys(b).length; bandeja.replaceChildren(...(hay ? apoyadas(b).filter(Boolean) : [el("span", {}, "Tocá lo que quieran y lo dejamos en la bandeja.")])); if (cae) bandeja.lastChild.classList.add("cae"); listo.textContent = hay ? `Dejar listo, ${pesos(cuesta(b))}` : t.bar ? "Sacar el pedido" : "Elegí algo"; listo.disabled = !hay && !t.bar; total.textContent = hay ? `En la bandeja: ${lleva(b)}. Total ${pesos(cuesta(b))}.` : "La bandeja está vacía."; };
-  panel.replaceChildren(volver("listo"), ...tit("¿Qué les dejamos listo?", `Para las ${hhmm(t.h + 60)}, cuando terminan. Lo pagás en la barra.`), el("div", { class: "barra" }, cosas.map((x) => x.caja)), bandeja, total, listo); poner();
+  panel.replaceChildren(volver("listo"), ...tit("¿Qué les dejamos listo?", `Para las ${hhmm(t.h + 60)}, cuando terminan. Lo pagás en la barra.`), el("div", { class: "barra" }, cosas.map((x) => x.caja)), bandeja, total, listo, ...(C.bar_nota ? [el("p", { class: "fina" }, C.bar_nota)] : [])); poner();
 }
 // El resultado: lo carga un equipo, lo confirma el otro y recién ahí mueve el ranking.
 function resultado(t, paso) {
