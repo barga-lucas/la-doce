@@ -244,12 +244,12 @@ function equipos() {
         !e.yo && el("div", { class: "fila" }, b && el("button", { class: "bt", type: "button", onclick: () => desafiar(e.n, b, e.busca[1]) }, `Desafiar, ${cuando(b).replace(/^el (\S{3})\S* /, "$1 ")}, ${hhmm(e.busca[1])}`), el("button", { class: "bt" + (b ? " liso" : ""), type: "button", onclick: () => desafiar(e.n) }, b ? "Elegir otro día" : pr.length ? "Desafiar para otro día" : "Desafiar")))); }));
   $("#anotar").hidden = !!G.equipo;
 }
-function desafiar(n, f, h) { if (!G.equipo) return inscribir(() => desafiar(n, f, h), false, `Para desafiar a ${n}, primero anotá al tuyo.`); E.ya = false; E.rival = n;
+function desafiar(n, f, h) { if (C.sistema) return alSistema("#equipos"); if (!G.equipo) return inscribir(() => desafiar(n, f, h), false, `Para desafiar a ${n}, primero anotá al tuyo.`); E.ya = false; E.rival = n;
   // Sin día acordado se elige en la tira: el día que ese equipo ya juega queda bloqueado.
   if (!f) { E.f = dias.find((d) => turnosDe(d) && !juega(n, d)) || E.f; ir("hora", false); scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" }); setTimeout(() => $(".dia[aria-pressed=true]", panel)?.focus({ preventScroll: true }), 700); return; }
   E.f = f; E.h = libres(f, h).length ? h : HORAS.filter((x) => libres(f, x).length).sort((a, b) => Math.abs(a - h) - Math.abs(b - h))[0]; ir("desafio", false); scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" }); setTimeout(() => $(".tit", panel)?.focus({ preventScroll: true }), 700); }
 function responder() { const d = G.desafio; setTimeout(() => { if (G.desafio !== d || !d) return; d.ok = true; guardar(); if (E.paso === "desafio" && E.rival === d.n) { pintar(); $(".tit", panel)?.focus({ preventScroll: true }); } else avisar(`${d.n} aceptó el desafío.`); }, 5000); }
-const dlg = $("#equipo"), inscribir = (luego, copa, para, l) => { sigue = luego; alTorneo = !!copa; enLugar = l; $("#e-error").textContent = ""; $("#e-para").textContent = para || (copa ? `Entra al ${C.llave.n}${contraEn(enLugar)}${contraEn(enLugar) && ","} y al ranking.` : "Entra al ranking y suma con cada partido contra otro equipo."); dlg.showModal(); }; let sigue = null, alTorneo = false, enLugar;
+const dlg = $("#equipo"), inscribir = (luego, copa, para, l) => { if (C.sistema) return alSistema(copa ? "/torneos" : "/mi-equipo"); sigue = luego; alTorneo = !!copa; enLugar = l; $("#e-error").textContent = ""; $("#e-para").textContent = para || (copa ? `Entra al ${C.llave.n}${contraEn(enLugar)}${contraEn(enLugar) && ","} y al ranking.` : "Entra al ranking y suma con cada partido contra otro equipo."); dlg.showModal(); }; let sigue = null, alTorneo = false, enLugar;
 $("#anotar").addEventListener("click", () => inscribir()); $("#e-cerrar").addEventListener("click", () => dlg.close()); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 $("#e-form").addEventListener("submit", (e) => {
   e.preventDefault(); const [n, cap, tel] = ["#e-nom", "#e-cap", "#e-tel"].map((s) => $(s)), v = n.value.trim().replace(/\s+/g, " "), mal = (x, t) => { $("#e-error").textContent = t; x.focus(); };
@@ -273,27 +273,9 @@ function premios(foco) {
 }
 
 // ---------- la cuenta del jugador: en la muestra alcanza con el nombre y queda en este navegador ----------
-const cta = $("#cuenta"), bIng = $("#ingreso"), pila = (n) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
-function sesion() { $("span", bIng).textContent = G.yo ? "Mi perfil" : "Ingresar"; bIng.setAttribute("aria-label", G.yo ? `Mi perfil, ${G.yo.n}` : "Ingresar"); if (G.yo && !$("#e-cap").value) $("#e-cap").value = G.yo.n; }
-function cuenta() {
-  const cerrar = el("button", { class: "enl", type: "button", onclick: () => cta.close() }, "Cerrar"), va = (id) => { cta.close(); irA(id); };
-  if (!G.yo) {
-    const mal = el("p", { class: "mal", role: "alert" }), nom = el("input", { id: "c-nom", maxlength: "40", autocomplete: "name", placeholder: "Nombre y apellido" });
-    cta.replaceChildren(el("form", { novalidate: "", onsubmit: (e) => { e.preventDefault(); const n = nom.value.trim().replace(/\s+/g, " "); if (n.length < 2) { mal.textContent = "Escribí tu nombre."; nom.focus(); return; } G.yo = { n }; guardar(); sesion(); cuenta(); avisar(`Hola, ${n.split(" ")[0]}. Ya entraste.`); } },
-      el("h2", { id: "t-cta" }, "Ingresá"), el("p", { class: "sub" }, "En tu perfil ves tus turnos, tu equipo y lo que fueron ganando."), el("label", { for: "c-nom" }, "Tu nombre"), nom, mal, el("button", { class: "bt ancho", type: "submit" }, "Ingresar"),
-      el("p", { class: "fina" }, "Es una muestra: no pide contraseña y queda guardado sólo en este navegador. En el sistema se entra con Google o con correo y contraseña."),
-      C.ingreso && el("a", { class: "bt liso ancho", href: C.ingreso }, "Probar el ingreso del sistema"), cerrar));
-    return;
-  }
-  const { yo, puesto } = liga(), q = (l) => [...(yo?.forma || "")].filter((x) => x === l).length, ts = G.turnos.filter((t) => vigente(t) && !t.conf), son = LOGROS.filter((l) => yo?.pj && l[3](yo));
-  cta.replaceChildren(el("div", { class: "perfil" }, el("header", {}, el("i", { "aria-hidden": "true" }, pila(G.yo.n)), el("div", {}, el("h2", { id: "t-cta" }, G.yo.n), el("p", {}, yo ? `Juega en ${yo.n}` : "Todavía sin equipo"))),
-    yo && el("dl", {}, [["Puntos", yo.pts.toLocaleString("es-AR")], ["Puesto", yo.pj ? `${puesto}.º` : "–"], ["Ganados", q("G")]].map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b)))),
-    el("h3", {}, "Mis turnos"), ts.length ? el("ul", {}, ts.map((t) => el("li", {}, el("button", { class: "enl", type: "button", onclick: () => { cta.close(); E.turno = t; mundo("futbol"); ir("listo", false); scrollTo(0, 0); } }, `${may(cuando(t.f).replace(/^el /, ""))}, ${hhmm(t.h)}${t.rival ? `, contra ${t.rival}` : ""}`)))) : el("p", { class: "sub" }, "No tenés turnos reservados."),
-    el("h3", {}, "Insignias"), el("p", { class: "sub" }, son.length ? son.map((l) => l[0]).join(", ") + "." : yo ? "Llegan con las victorias." : "Anotá a tu equipo para empezar a ganarlas."),
-    el("button", { class: "bt ancho", type: "button", onclick: () => { cta.close(); yo ? irA("reservar") : inscribir(); } }, yo ? "Reservar" : "Anotar mi equipo"), yo && el("button", { class: "bt liso ancho", type: "button", onclick: () => va("premios") }, "Ver los premios"),
-    el("div", { class: "pie" }, el("button", { class: "enl", type: "button", onclick: () => { delete G.yo; $("#e-cap").value = ""; guardar(); sesion(); cta.close(); avisar("Saliste de tu cuenta."); } }, "Salir"), cerrar)));
-}
-bIng.addEventListener("click", () => { cuenta(); cta.showModal(); }); cta.addEventListener("click", (e) => { if (e.target === cta) cta.close(); }); sesion();
+// La cuenta, el equipo y los desafíos son los del sistema: se ingresa de verdad y se sigue en la página del complejo.
+const alSistema = (ruta) => location.assign(C.sistema + ruta);
+$("#ingreso").addEventListener("click", () => alSistema("/cuenta/ingresar")); delete G.yo;
 
 // ---------- actividades y estética ----------
 const tiraDias = (fs, S, ver) => el("div", { class: "dias", role: "group", "aria-label": "Día" }, fs.map((f) => el("button", { class: "dia", type: "button", "aria-pressed": String(f === S.f), "aria-label": `${may(DIAS[dow(f)])} ${ddmm(f)}`, onclick: () => { S.f = f; S.h = null; ver(".dia[aria-pressed=true]"); } }, el("span", {}, f === HOY.iso ? "hoy" : DIAS[dow(f)].slice(0, 3)), el("b", {}, +f.slice(8)))));
